@@ -128,3 +128,41 @@ func (r *AccountRepository) UpdateBalance(id int64, amount int64) error {
 
 	return nil
 }
+
+// TransferTx выполняет перевод между счетами внутри одной транзакции.
+// гарантировано, что оба счета будут обновлены атомарно, также есть проверка счета списания на баланс
+func (r *AccountRepository) TransferTx(fromID, toID, amount int64) error {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+
+	defer func() {
+		if err != nil {
+			tx.Rollback()
+		}
+	}()
+
+	now := time.Now()
+
+	result, err := tx.Exec(
+		`UPDATE accounts SET balance = balance - ?, updated_at = ? WHERE id = ? AND balance >= ?`,
+		amount, now, fromID, amount,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to debit account: %w", err)
+	}
+	if n, _ := result.RowsAffected(); n == 0 {
+		return fmt.Errorf("insufficient funds")
+	}
+
+	_, err = tx.Exec(
+		`UPDATE accounts SET balance = balance + ?, updated_at = ? WHERE id = ?`,
+		amount, now, toID,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to credit account: %w", err)
+	}
+
+	return tx.Commit()
+}

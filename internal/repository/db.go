@@ -18,7 +18,8 @@ type DB struct {
 
 // NewDB создает новое соединение с базой данных
 func NewDB(cfg *config.Config) (*DB, error) {
-	db, err := sql.Open("sqlite3", cfg.Database.Path)
+	// Используем WAL режим для ускорения работы парралелных запросов
+	db, err := sql.Open("sqlite3", cfg.Database.Path+"?_journal_mode=WAL&_busy_timeout=5000")
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database: %w", err)
 	}

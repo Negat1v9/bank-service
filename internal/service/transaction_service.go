@@ -46,7 +46,11 @@ func (s *TransactionService) Transfer(req *models.TransferRequest) (*models.Tran
 		return nil, fmt.Errorf("currency mismatch")
 	}
 
-	// Создаем транзакцию
+	// Выполняем перевод в рамках транзакции
+	if err := s.accountRepo.TransferTx(req.FromAccountID, req.ToAccountID, req.Amount); err != nil {
+		return nil, err
+	}
+
 	tx := &models.Transaction{
 		FromAccountID:   req.FromAccountID,
 		ToAccountID:     req.ToAccountID,
@@ -57,19 +61,6 @@ func (s *TransactionService) Transfer(req *models.TransferRequest) (*models.Tran
 		Description:     req.Description,
 	}
 
-	// Обновляем балансы счетов
-	if err := s.accountRepo.UpdateBalance(req.FromAccountID, -req.Amount); err != nil {
-		return nil, fmt.Errorf("failed to update from account balance: %w", err)
-	}
-
-	// Симулируем задержку базы/сети/внешних сервисов
-	time.Sleep(time.Duration(rand.Intn(290)+100) * time.Millisecond)
-
-	if err := s.accountRepo.UpdateBalance(req.ToAccountID, req.Amount); err != nil {
-		return nil, fmt.Errorf("failed to update to account balance: %w", err)
-	}
-
-	// Сохраняем транзакцию
 	if err := s.txRepo.Create(tx); err != nil {
 		return nil, fmt.Errorf("failed to create transaction: %w", err)
 	}
