@@ -95,7 +95,11 @@ func (s *OTPService) generateOTPCode(length int) (int, error) {
 	code.Grow(length)
 
 	for i := 0; i < length; i++ {
-		code.WriteString(strconv.Itoa(rand.Intn(10)))
+		n := rand.Intn(10)
+		if n == 0 && i == 0 {
+			n = rand.Intn(9) + 1
+		}
+		code.WriteString(strconv.Itoa(n))
 	}
 
 	codeInt, err := strconv.Atoi(code.String())
